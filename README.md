@@ -225,11 +225,10 @@ The system uses a PostgreSQL database, managed through Prisma ORM.
                   └─────────┬───────┘                │
                             │ 1                      │ 1
                             │                        │
-                            ├─────────────────┐      │
-                            │ 1..*            │ 1..* │ 0..1
-                  ┌─────────▼───────┐┌────────▼─┐┌───┴─────────────┐
-                  │ DetectionResult ││  Upvote  ││    Feedback     │
-                  └─────────────────┘└──────────┘└─────────────────┘
+                            │ 1..*                   │ 0..1
+                  ┌─────────▼───────┐                │
+                  │     Upvote      │     (originalReportId:
+                  └─────────────────┘      duplicate → original)
 
  ┌──────────────────┐           ┌──────────────────┐           ┌───────────┐
  │ VehicleDetection │──────────►│ TrafficViolation │──────────►│  Challan  │
@@ -239,9 +238,8 @@ The system uses a PostgreSQL database, managed through Prisma ORM.
 <details>
 <summary><b>📂 Click to View Detailed Prisma Models Overview</b></summary>
 
-*   **User:** Contains account information, avatars (saved as text-based URIs), geographic details (city, state), and points for civic gamification. One-to-many relationship with `Complaint`, `Feedback`, `Upvote`, and auditing logs (`UserActivity`).
+*   **User:** Contains account information, avatars (saved as text-based URIs), geographic details (city, state), and points for civic gamification. One-to-many relationship with `Complaint`, `Upvote`, and auditing logs (`UserActivity`).
 *   **Complaint:** Citizen-reported road issues. Contains coordinates, addresses, and state variables (`isDuplicate` and `originalReportId` to hook into the duplicate detection pipeline).
-*   **DetectionResult:** Saved outputs from the YOLO road-hazard model. Links back to the `Complaint` record and contains a raw `Json` field (`payload`) storing coordinates, confidence scores, and individual class priority assignments.
 *   **VehicleDetection & TrafficViolation:** Tracked vehicles from the CCTV traffic pipelines are saved in `VehicleDetection`. Any detected violation (helmet, triple riding) references a `VehicleDetection` parent ID.
 *   **Challan:** Integrates directly with the `TrafficViolation` model via a one-to-one relationship. Automatically maps fine amounts based on the violation type.
 </details>
@@ -574,11 +572,12 @@ CI runs the unit, type and backend tests on both **Ubuntu and Windows**, plus th
 
 * Roles come only from the database: signup always creates a citizen, and staff accounts come from `seed-authorities.js`. There are no hard-coded logins.
 * Every API call re-checks the session against the database (`src/lib/session.ts`), so a changed role or deleted account takes effect immediately, and **changing your password signs out every other session**.
-* Five wrong passwords in a row lock the account for 15 minutes (stored in the database, so it holds across server instances).
+* Five wrong passwords for one account from one IP block that IP from that account for 15 minutes. The block is per visitor, not per account: the staff login names are public, so a per-account lock would let anyone keep the desks locked out. Text with an `@` is looked up as an email (stored lowercase), anything else as a username, and sign-up requires a real email, so no account can shadow a staff username.
+* Logging out ends every session of a citizen account. Staff desk accounts are shared, so a staff logout only clears that browser's cookie.
 * The ML backend only answers calls carrying the shared `ML_API_KEY`; the web app adds it server-side and it never reaches the browser.
 * The ML backend has no CORS (browsers never call it) and hides `/docs` and `/openapi.json` unless `DEBUG=true`. The Hugging Face models it downloads are pinned to exact commits, so a changed upstream repo can't run new code on the server.
 * State-changing API calls carrying another site's `Origin` header are refused (`src/proxy.ts`), on top of `SameSite=Lax` cookies.
-* Abuse limits: 20 reports per account per day, 10 AI scans per account per minute, 5 sign-ups per IP per hour. Authors can't upvote their own reports, and duplicates earn no leaderboard points. The per-minute and per-IP limits are kept in memory, which is exact for a single server such as the Pi. The IP comes from `X-Forwarded-For` as set by Caddy, so don't expose the Next.js port directly.
+* Abuse limits: 20 reports per account per day, 10 AI scans per account per minute, 5 sign-ups per IP per hour. Authors can't upvote their own reports, and duplicate or rejected reports earn no leaderboard points (neither for themselves nor for their upvotes). The per-minute and per-IP limits are kept in memory, which is exact for a single server such as the Pi. The IP comes from `X-Forwarded-For` as set by Caddy, so don't expose the Next.js port directly.
 * Login gives the same answer, in the same time, for unknown accounts, wrong passwords and Google-only accounts.
 * Last review followed the [Strix](https://github.com/usestrix/strix) methodology. Remaining known risk: the pinned `torch`/`transformers` versions carry advisories that apply only when loading untrusted model files (this app loads only its own pinned models). Upgrading them requires moving off torch 2.2.2.
 * Staff pages and APIs check the role on the server: municipal routes need `municipal`/`admin`, traffic routes `traffic`/`admin`, and chats are limited to the thread owner or the matching department.

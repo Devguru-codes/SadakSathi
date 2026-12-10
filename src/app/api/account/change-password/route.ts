@@ -23,8 +23,11 @@ export async function POST(req: NextRequest) {
         }
 
         const user = await prisma.user.findUnique({ where: { id: session.id } });
-        if (!user?.passwordHash) {
+        if (!user) {
             return NextResponse.json({ message: 'User not found.' }, { status: 404 });
+        }
+        if (!user.passwordHash) {
+            return NextResponse.json({ message: 'This account signs in with Google and has no password to change.' }, { status: 400 });
         }
 
         if (!(await comparePasswords(currentPassword, user.passwordHash))) {

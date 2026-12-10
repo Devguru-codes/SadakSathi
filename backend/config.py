@@ -72,38 +72,3 @@ def get_settings() -> Settings:
 # Resolved paths (directory creation is handled in main.py lifespan, not at import time)
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_PATH = BASE_DIR / get_settings().UPLOAD_DIR
-
-# ─────────────────────────────────────────────
-#  Supported Class Labels (for documentation & validation)
-# ─────────────────────────────────────────────
-
-# Road hazard model classes — best_municipal.pt
-# Improved: garbage and overflow_garbage detection significantly better in new model
-ROAD_HAZARD_CLASSES: list[str] = [
-    "pothole",
-    "garbage",
-    "overflow_garbage",
-    "manhole_cover",
-    "broken_sign",
-    "broken_street_light",
-    "fallen_tree",
-]
-
-# Traffic violation model classes — best_traffic.pt
-# Improved: number_plate bounding boxes are accurate + OCR-ready in new model
-TRAFFIC_VIOLATION_CLASSES: list[str] = [
-    "helmet",
-    "no_helmet",
-    "number_plate",
-    "number_plate_missing",
-    "triple_riding",
-    "wrong_side_moving",
-    "vehicle",
-    "motorcycle",
-    "car",
-    "bike",
-    "truck",
-    "bus",
-]
-
-ALL_DETECTION_CLASSES: list[str] = ROAD_HAZARD_CLASSES + TRAFFIC_VIOLATION_CLASSES
