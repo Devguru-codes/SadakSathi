@@ -94,11 +94,6 @@ def load_model(model_path: str, device: str = "auto"):
         return None
 
 
-def get_model():
-    """Return the global model instance."""
-    return _global_model
-
-
 def get_device() -> str:
     """Get the current device string."""
     if _global_model is None:

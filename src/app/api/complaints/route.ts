@@ -36,8 +36,10 @@ export async function POST(req: NextRequest) {
 
         const lat = parseFloat(latitude);
         const lng = parseFloat(longitude);
-        const parsedLat = Number.isFinite(lat) ? lat : null;
-        const parsedLng = Number.isFinite(lng) ? lng : null;
+        // Out-of-range coordinates are dropped like missing ones (no map pin, no duplicate check).
+        const located = Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+        const parsedLat = located ? lat : null;
+        const parsedLng = located ? lng : null;
 
         const complaint = await prisma.$transaction(async (tx) => {
             // One report at a time per user (lock released at commit): otherwise 25 parallel posts
